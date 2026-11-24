@@ -68,6 +68,30 @@ def test_rejeicao_volta_com_codigos(monkeypatch):
     assert r["ok"] is False and r["erro"] == "rejeicao" and r["erros"][0]["codigo"] == "E0625"
 
 
+class SefinQueRecusa(SefinFalsa):
+    def __init__(self, status, corpo):
+        super().__init__()
+        self.status, self.corpo = status, corpo
+
+    def _requisicao(self, metodo, caminho, corpo=None):
+        raise h.nfse.FalhaComunicacao(f"{metodo} {caminho}: HTTP {self.status} {self.corpo}", self.status)
+
+
+def test_403_e_recusa_de_acesso_com_o_corpo_no_log(monkeypatch, caplog):
+    monkeypatch.setattr(h, "sefin", lambda cnpj, ambiente: SefinQueRecusa(403, "<html>Access is denied</html>"))
+    with caplog.at_level(logging.WARNING):
+        r = h.handler({"acao": "emitir", **NOTA})
+    assert r["ok"] is False and r["erro"] == "acesso" and r["status"] == 403
+    assert "pode repetir" not in r["mensagem"] and "Access is denied" in r["detalhe"]
+    assert "Access is denied" in caplog.text
+
+
+def test_5xx_continua_comunicacao_e_pode_repetir(monkeypatch):
+    monkeypatch.setattr(h, "sefin", lambda cnpj, ambiente: SefinQueRecusa(503, "Service Unavailable"))
+    r = h.handler({"acao": "emitir", **NOTA})
+    assert r["erro"] == "comunicacao" and "pode repetir" in r["mensagem"] and "503" in r["detalhe"]
+
+
 def test_dados_faltando():
     assert h.handler({"acao": "emitir", **{**NOTA, "valor": None}})["mensagem"] == "falta valor"
     assert h.handler({"acao": "emitir", **{k: v for k, v in NOTA.items() if k != "config"}})["mensagem"] == "falta config"

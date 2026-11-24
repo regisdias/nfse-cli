@@ -18,7 +18,7 @@ Evento:
   {"acao": "baixar", "config", "ambiente", "chave"}
   {"acao": "danfse", "xml": "<NFSe...>"}  ou  {"config", "ambiente", "chave"}  (pacote com o extra danfse)
 
-Resposta: {"ok": true, ...} ou {"ok": false, "erro": "rejeicao"|"dados"|"certificado"|"comunicacao", ...}.
+Resposta: {"ok": true, ...} ou {"ok": false, "erro": "rejeicao"|"dados"|"certificado"|"acesso"|"comunicacao", ...}.
 `comunicacao` pode ser repetida: `emitir` consulta a DPS antes de enviar e devolve a nota se ela já saiu.
 
 Log: só ação, ambiente, id da DPS, chave e códigos de erro. Nunca XML, tomador ou senha.
@@ -209,8 +209,18 @@ def handler(evento: dict, contexto=None) -> dict:
         return {"ok": False, "erro": "rejeicao", "status": e.status,
                 "erros": [{"codigo": x.codigo, "descricao": x.descricao, "complemento": x.complemento} for x in e.erros]}
     except nfse.FalhaComunicacao as e:
-        log.warning("%s: falha de comunicação (HTTP %s)", acao, e.status)
-        return {"ok": False, "erro": "comunicacao", "status": e.status, "mensagem": "Sefin indisponível; pode repetir"}
+        # O texto da exceção traz o método, o caminho, o status e o começo do corpo da resposta
+        # (sem a DPS nem o tomador): vai ao log e volta em `detalhe`, para saber o que a Sefin disse.
+        detalhe = str(e)[:1000]
+        if e.status in (401, 403):
+            # 401/403 com corpo HTML ("Access is denied") é recusa de acesso, quase sempre o
+            # certificado A1 que a Sefin não aceita: repetir não resolve.
+            log.warning("%s: Sefin recusou o acesso (HTTP %s): %s", acao, e.status, detalhe)
+            return {"ok": False, "erro": "acesso", "status": e.status, "detalhe": detalhe,
+                    "mensagem": "Sefin recusou o acesso (certificado); repetir não resolve"}
+        log.warning("%s: falha de comunicação (HTTP %s): %s", acao, e.status, detalhe)
+        return {"ok": False, "erro": "comunicacao", "status": e.status, "detalhe": detalhe,
+                "mensagem": "Sefin indisponível; pode repetir"}
     except nfse.CertificadoInvalido as e:
         log.warning("%s: certificado inválido", acao)
         return {"ok": False, "erro": "certificado", "mensagem": str(e)}

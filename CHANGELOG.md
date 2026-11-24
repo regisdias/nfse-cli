@@ -2,6 +2,14 @@
 
 Formato de [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões em [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.4.1] - 2026-11-24
+
+### Corrigido
+- Lambda: HTTP 401/403 da Sefin (corpo HTML, "Access is denied") voltava como `comunicacao`, "Sefin indisponível;
+  pode repetir". Agora volta como `acesso`, "Sefin recusou o acesso (certificado); repetir não resolve".
+- Lambda: a falha de comunicação vai ao log com o método, o caminho, o status e o começo do corpo da resposta, e
+  volta em `detalhe`. Antes o log tinha só o status.
+
 ## [0.4.0] - 2026-10-28
 
 ### Adicionado
