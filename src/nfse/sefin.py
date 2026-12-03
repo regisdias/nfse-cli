@@ -16,7 +16,7 @@ import urllib.request
 from dataclasses import dataclass, field
 
 from .certificado import Certificado
-from .dps import HOMOLOGACAO, PRODUCAO
+from .dps import HOMOLOGACAO, PRODUCAO, DadosInvalidos
 
 URLS = {
     HOMOLOGACAO: "https://sefin.producaorestrita.nfse.gov.br/SefinNacional",
@@ -60,6 +60,14 @@ def compactar(xml: bytes) -> str:
 
 def descompactar(valor: str) -> bytes:
     return gzip.decompress(base64.b64decode(valor))
+
+
+def _numeros_id_dps(id_dps: str) -> str:
+    """Os 42 dígitos do identificador da DPS, sem o literal "DPS" do atributo Id."""
+    numeros = id_dps.strip().removeprefix("DPS")
+    if len(numeros) != 42 or not (numeros.isascii() and numeros.isdigit()):
+        raise DadosInvalidos(f"identificador da DPS inválido: {id_dps!r} (esperado 'DPS' + 42 dígitos ou só os 42)")
+    return numeros
 
 
 def _erros(corpo: dict) -> list[Erro]:
@@ -126,8 +134,12 @@ class Sefin:
         return r.corpo
 
     def consultar_dps(self, id_dps: str) -> str | None:
-        """GET /dps/{id}: chave de acesso da NFS-e gerada pela DPS, ou None se não existe."""
-        r = self._requisicao("GET", f"/dps/{id_dps}")
+        """GET /dps/{id}: chave de acesso da NFS-e gerada pela DPS, ou None se não existe.
+
+        Aceita o Id do XML ("DPS" + 42 dígitos) ou só os 42 dígitos. A URL leva só os dígitos: com o prefixo,
+        a Sefin responde HTTP 400 E2400 "O ID da DPS deve conter 42 números".
+        """
+        r = self._requisicao("GET", f"/dps/{_numeros_id_dps(id_dps)}")
         if r.status == 404:
             return None
         if r.status >= 400:

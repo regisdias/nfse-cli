@@ -2,6 +2,15 @@
 
 Formato de [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões em [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.4.2] - 2026-12-03
+
+### Corrigido
+- Consulta da DPS (`GET /dps/{id}`): a URL levava o Id do XML, "DPS" + 42 dígitos, e a Sefin respondia HTTP 400
+  E2400 "Identificador mal formado. O ID da DPS deve conter 42 números." Como a emissão consulta antes de
+  enviar, toda emissão falhava. Agora a URL leva só os 42 dígitos; `consultar_dps` aceita as duas formas, e
+  identificador mal formado é `DadosInvalidos` antes de chamar a Sefin. O atributo `Id` do XML continua com o
+  prefixo, como o leiaute exige (TSIdDPS, 45 posições).
+
 ## [0.4.1] - 2026-11-24
 
 ### Corrigido

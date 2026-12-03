@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from nfse import HOMOLOGACAO, Rejeicao, emitir, verificar
+from nfse import HOMOLOGACAO, DadosInvalidos, Rejeicao, emitir, id_dps, verificar
 from nfse.sefin import Resposta, Sefin, _erros, compactar, descompactar
 
 NFSE_XML = b'<NFSe xmlns="http://www.sped.fazenda.gov.br/nfse"><infNFSe><nNFSe>7</nNFSe></infNFSe></NFSe>'
@@ -20,6 +20,9 @@ class SefinFalsa(Sefin):
 
     def _requisicao(self, metodo, caminho, corpo=None):
         if metodo == "GET" and caminho.startswith("/dps/"):
+            identificador = caminho.removeprefix("/dps/")
+            if not (len(identificador) == 42 and identificador.isdigit()):  # como a Sefin: E2400
+                return Resposta(400, {"erros": [{"Codigo": "E2400", "Descricao": "O ID da DPS deve conter 42 números."}]})
             return Resposta(200, {"chaveAcesso": self.ja_existe}) if self.ja_existe else Resposta(404, {})
         if metodo == "GET" and caminho.startswith("/nfse/"):
             return Resposta(200, {"nfseXmlGZipB64": compactar(NFSE_XML)})
@@ -66,3 +69,47 @@ def test_erros_em_minusculas_e_objeto_unico():
 
 def test_compactacao_e_gzip_base64():
     assert gzip.decompress(__import__("base64").b64decode(compactar(b"<a/>"))) == b"<a/>"
+
+
+class SefinGravaCaminho(Sefin):
+    """Guarda o caminho pedido e responde como a Sefin real: ID com prefixo na URL é HTTP 400 E2400."""
+
+    def __init__(self):
+        self.ambiente = HOMOLOGACAO
+        self.caminhos: list[str] = []
+
+    def _requisicao(self, metodo, caminho, corpo=None):
+        self.caminhos.append(caminho)
+        identificador = caminho.removeprefix("/dps/")
+        if not (len(identificador) == 42 and identificador.isdigit()):
+            return Resposta(400, {"erros": [{"Codigo": "E2400", "Descricao": "O ID da DPS deve conter 42 números."}]})
+        return Resposta(404, {})
+
+
+def test_consulta_da_dps_manda_so_os_42_digitos():
+    """A Sefin recusa 'DPS' + 42 dígitos na URL (E2400, homologação em 03/12/2026); o Id do XML mantém o prefixo."""
+    id_xml = id_dps("3550308", "11222333000181", "1", 5)
+    assert id_xml.startswith("DPS") and len(id_xml) == 45
+    sefin = SefinGravaCaminho()
+    assert sefin.consultar_dps(id_xml) is None
+    assert sefin.consultar_dps(id_xml[3:]) is None
+    assert sefin.caminhos == ["/dps/" + id_xml[3:]] * 2
+
+
+def test_consulta_da_dps_recusa_identificador_mal_formado():
+    sefin = SefinGravaCaminho()
+    for ruim in ("DPS123", "", "X" * 42, "DPS" + "1" * 43):
+        with pytest.raises(DadosInvalidos):
+            sefin.consultar_dps(ruim)
+    assert sefin.caminhos == []
+
+
+def test_emissao_consulta_sem_prefixo_e_assina_com_prefixo(cfg, cert, tomador):
+    sefin = SefinFalsa()
+    caminhos = []
+    original = sefin._requisicao
+    sefin._requisicao = lambda metodo, caminho, corpo=None: (caminhos.append(caminho), original(metodo, caminho, corpo))[1]
+    r = _emitir(cfg, cert, tomador, sefin)
+    assert r.id_dps.startswith("DPS") and len(r.id_dps) == 45
+    assert caminhos[0] == "/dps/" + r.id_dps[3:]
+    assert b'Id="' + r.id_dps.encode() + b'"' in sefin.recebidas[0]
