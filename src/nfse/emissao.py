@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 
@@ -43,6 +43,8 @@ class Resultado:
 def gerar_dps(cfg: Config, cert: Certificado, emissao: Emissao, tomador: Tomador | None, algoritmo: str = "sha256") -> DpsAssinada:
     """DPS assinada e conferida (assinatura e XSD) sobre os bytes finais, sem enviar."""
     cert.validar(cfg.prestador.cnpj)
+    # O leiaute sai da data quando não vem fixo: decidido uma vez, monta e valida no mesmo.
+    emissao = replace(emissao, leiaute=emissao.leiaute_efetivo)
     raiz = montar_dps(cfg.prestador, cfg.servico, tomador, emissao)
     assinar(raiz, cert, algoritmo)
     xml = serializar(raiz)

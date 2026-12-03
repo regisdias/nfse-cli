@@ -10,9 +10,9 @@ from .dps import (
     HOMOLOGACAO,
     LEIAUTE_ANTERIOR,
     LEIAUTE_NT009,
-    LEIAUTE_POR_AMBIENTE,
     LEIAUTES,
     PRODUCAO,
+    VIRADA_PRODUCAO_NT009,
     DadosInvalidos,
     Emissao,
     Endereco,
@@ -24,6 +24,7 @@ from .dps import (
     Tomador,
     TotTrib,
     id_dps,
+    leiaute_padrao,
     montar_dps,
 )
 from .configuracao import config_de_dict, tomador_de_dict
@@ -32,11 +33,11 @@ from .emissao import Config, DpsAssinada, Resultado, emitir, gerar_dps
 from .esquema import EsquemaInvalido, validar_dps
 from .sefin import Erro, FalhaComunicacao, Rejeicao, Sefin
 
-__version__ = "0.4.2"
+__version__ = "0.4.3"
 
 __all__ = [
     "HOMOLOGACAO", "PRODUCAO",
-    "LEIAUTES", "LEIAUTE_ANTERIOR", "LEIAUTE_NT009", "LEIAUTE_POR_AMBIENTE",
+    "LEIAUTES", "LEIAUTE_ANTERIOR", "LEIAUTE_NT009", "VIRADA_PRODUCAO_NT009", "leiaute_padrao",
     "AssinaturaInvalida", "CertificadoInvalido", "DanfseIndisponivel", "DadosInvalidos", "EsquemaInvalido",
     "FalhaComunicacao", "Rejeicao", "Erro",
     "Certificado", "Config", "DpsAssinada", "Emissao", "Endereco", "IbsCbs", "Irrf", "PisCofins", "Prestador",

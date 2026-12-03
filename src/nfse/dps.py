@@ -10,6 +10,7 @@ cada pacote oficial de esquemas fica numa pasta com a data de publicação.
 
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
@@ -27,14 +28,38 @@ HOMOLOGACAO = 2
 # Pacotes de esquemas (pasta em esquemas/), pela data de publicação.
 LEIAUTE_ANTERIOR = "20260209"
 """Pacote 1.01 de 09/02/2026: o que a produção aceita até a virada da NT 009."""
-LEIAUTE_NT009 = "20261020"
-"""Pacote da produção restrita de 20/10/2026 (NT 009): finNFSe obrigatório
-logo depois de tpEmit e cNBS antes de xDescServ."""
+LEIAUTE_NT009 = "20261124"
+"""Pacote da produção restrita de 24/11/2026 (NT 009 v1.01, releases 1 e 2):
+finNFSe obrigatório logo depois de tpEmit, cNBS antes de xDescServ, CST e
+cClassTrib direto em IBSCBS/valores/trib e indDest obrigatório no infDPS,
+logo depois de toma (antes ficava dentro do IBSCBS)."""
 LEIAUTES = (LEIAUTE_ANTERIOR, LEIAUTE_NT009)
 
-# Produção restrita já está na NT 009; a produção vira depois (data a confirmar
-# no portal). Na virada, basta trocar a produção para LEIAUTE_NT009.
-LEIAUTE_POR_AMBIENTE = {PRODUCAO: LEIAUTE_ANTERIOR, HOMOLOGACAO: LEIAUTE_NT009}
+VIRADA_PRODUCAO_NT009 = date(2026, 12, 7)
+"""Entrada dos releases 1 e 2 da NT 009 na produção da Sefin, pelo cronograma
+oficial de 27/11/2026 (gov.br/nfse > Atualizações e implantações > Cronograma
+das releases da Nota Técnica 009). Se a data mudar, `NFSE_LEIAUTE` resolve sem
+versão nova."""
+
+VARIAVEL_LEIAUTE = "NFSE_LEIAUTE"
+"""Variável de ambiente que força um pacote de LEIAUTES em qualquer ambiente."""
+
+
+def leiaute_padrao(ambiente: int, quando: datetime | None = None) -> str:
+    """Pacote que a Sefin aceita no ambiente, na data `quando` (agora, se None).
+
+    A produção restrita já está na NT 009; a produção vira em VIRADA_PRODUCAO_NT009,
+    no horário de Brasília. `NFSE_LEIAUTE` vale sobre as duas regras.
+    """
+    forcado = os.environ.get(VARIAVEL_LEIAUTE, "").strip()
+    if forcado:
+        if forcado not in LEIAUTES:
+            raise DadosInvalidos(f"{VARIAVEL_LEIAUTE}={forcado} não é um leiaute conhecido ({', '.join(LEIAUTES)})")
+        return forcado
+    if ambiente == HOMOLOGACAO:
+        return LEIAUTE_NT009
+    dia = (quando or datetime.now(timezone.utc)).astimezone(FUSO_BRASILIA).date()
+    return LEIAUTE_NT009 if dia >= VIRADA_PRODUCAO_NT009 else LEIAUTE_ANTERIOR
 
 
 class DadosInvalidos(ValueError):
@@ -184,11 +209,11 @@ class Emissao:
     info_complementar: str | None = None
     ver_aplic: str = "nfse-cli"
     leiaute: str | None = None
-    """Pacote de esquemas (LEIAUTES); None usa o do ambiente (LEIAUTE_POR_AMBIENTE)."""
+    """Pacote de esquemas (LEIAUTES); None usa o do ambiente na data (leiaute_padrao)."""
 
     @property
     def leiaute_efetivo(self) -> str:
-        return self.leiaute or LEIAUTE_POR_AMBIENTE[self.ambiente]
+        return self.leiaute or leiaute_padrao(self.ambiente, self.emitida_em)
 
 
 # --- formatação ------------------------------------------------------------
@@ -338,6 +363,9 @@ def montar_dps(prestador: Prestador, servico: Servico, tomador: Tomador | None, 
         if tomador.email:
             _el(toma, "email", texto(tomador.email, "email do tomador", 80))
 
+    if leiaute == LEIAUTE_NT009:
+        _el(inf, "indDest", "0")  # NT 009 item 2.11: obrigatório em toda DPS, logo depois de toma
+
     serv = _el(inf, "serv")
     loc = _el(serv, "locPrest")
     _el(loc, "cLocPrestacao", digitos(servico.cod_municipio_prestacao, "município da prestação", (7,)))
@@ -398,7 +426,8 @@ def _ibs_cbs(g: etree._Element, t: IbsCbs, leiaute: str) -> None:
             raise DadosInvalidos(f"indFinal do IBS/CBS: 0 ou 1, veio {t.ind_final}")
         _el(g, "indFinal", str(t.ind_final))
     _el(g, "cIndOp", digitos(t.c_ind_op, "cIndOp do IBS/CBS", (6,)))
-    _el(g, "indDest", "0")  # destinatário é o próprio tomador
+    if leiaute == LEIAUTE_ANTERIOR:
+        _el(g, "indDest", "0")  # destinatário é o próprio tomador; na NT 009 subiu para o infDPS
     trib = _el(_el(g, "valores"), "trib")
     sit = _el(trib, "gIBSCBS") if leiaute == LEIAUTE_ANTERIOR else trib  # NT 009 subiu CST e cClassTrib
     _el(sit, "CST", digitos(t.cst, "CST do IBS/CBS", (3,)))

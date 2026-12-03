@@ -2,6 +2,21 @@
 
 Formato de [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões em [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.4.3] - 2026-12-03
+
+### Corrigido
+- Leiaute da NT 009 (releases 1 e 2, pacote de esquemas da produção restrita de 24/11/2026): `indDest` saiu do
+  grupo `IBSCBS` e vai no `infDPS`, logo depois de `toma`, em toda DPS, com ou sem IBS/CBS (item 2.11). A
+  homologação recusava a DPS com HTTP 400 `E1235` "o elemento `infDPS` tem filho `serv` inválido; esperado
+  `indDest`". O pacote de 20/10/2026 (só o release 1) saiu: a Sefin não o aceita mais.
+- DANFSe e `nfse configurar modelo` leem o destinatário (`dest`, `indDest`) no `infDPS` e, em nota antiga, no
+  `IBSCBS`.
+
+### Mudado
+- A produção passa sozinha para o leiaute da NT 009 em 07/12/2026, horário de Brasília (`VIRADA_PRODUCAO_NT009`,
+  do cronograma oficial dos releases). `NFSE_LEIAUTE=<pacote>` força um pacote se a Sefin mudar a data.
+  `LEIAUTE_POR_AMBIENTE` deu lugar a `leiaute_padrao(ambiente, quando)`.
+
 ## [0.4.2] - 2026-12-03
 
 ### Corrigido

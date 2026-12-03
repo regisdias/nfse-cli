@@ -168,3 +168,16 @@ def test_irrf_retido_ida_e_volta(cfg_presumido, cert, emissao):
     assert m.nao_suportado == []
     assert m.config["servico"]["irrf"] == {"p_aliq": "1.50"}
     assert nfse.config_de_dict(m.config).servico.irrf.valor(Decimal("9000")) == Decimal("135.00")
+
+
+@pytest.mark.parametrize("dentro_do_ibscbs", [False, True])
+def test_destinatario_diferente_do_tomador_nao_e_suportado(cfg_presumido, cert, emissao, dentro_do_ibscbs):
+    """indDest = 1 no infDPS (NT 009 item 2.11) ou dentro do IBSCBS (antes dela)."""
+    raiz = etree.fromstring(gerar_dps(cfg_presumido, cert, emissao, None).xml)
+    inf = raiz.find(f"{{{NS}}}infDPS")
+    ind = inf.find(f".//{{{NS}}}indDest")
+    if ind is None:
+        ind = etree.SubElement(inf.find(f"{{{NS}}}IBSCBS") if dentro_do_ibscbs else inf, f"{{{NS}}}indDest")
+    ind.text = "1"
+    etree.SubElement(ind.getparent(), f"{{{NS}}}dest")
+    assert "destinatário diferente do tomador (IBS/CBS)" in ler_nfse(nfse_de(etree.tostring(raiz))).nao_suportado

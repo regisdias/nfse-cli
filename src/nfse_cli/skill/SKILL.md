@@ -238,5 +238,5 @@ Cancelar ou substituir nota: o nfse ainda não faz. Oriente a usar o Emissor Web
 | `configuração não encontrada` | Configuração (primeira vez) |
 | `senha do certificado não encontrada` | A pessoa roda `nfse configurar certificado` no terminal dela |
 | `certificado venceu` | Renovar o certificado A1 e configurar de novo |
-| `E1235` falando de `finNFSe` | A produção mudou de leiaute: atualizar o nfse (reinstalar) |
+| `E1235` falando de `finNFSe` ou `indDest` | A Sefin mudou de leiaute: atualizar o nfse (reinstalar). Se já estiver na última versão, avisar quem mantém o nfse |
 | `já existe ... com outro conteúdo` | Arquivo com o mesmo nome de outra nota: mudar `nome_arquivo` (incluir `{ano}`) ou mover o antigo |

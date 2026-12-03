@@ -17,6 +17,8 @@ repetida, porque `emitir` consulta a DPS antes de enviar. Detalhes no cabeçalho
   conteúdo `{"pfx": "<base64>", "senha": "..."}`. Nunca no evento nem em variável de ambiente. Fica em cache
   na instância por uma hora.
 - **Produção** só com `"ambiente": "producao"` no evento **e** `NFSE_PRODUCAO_LIBERADA=1` na função.
+- **Leiaute:** a homologação usa o da NT 009; a produção passa a ele em 07/12/2026 (`nfse.VIRADA_PRODUCAO_NT009`).
+  `NFSE_LEIAUTE=20260209` ou `NFSE_LEIAUTE=20261124` na função força um pacote, se a Sefin mudar a data.
 - **Log** só com ação, id da DPS, chave e códigos de erro.
 - **Rede:** a função precisa sair para a internet (fora de VPC, ou com NAT).
 

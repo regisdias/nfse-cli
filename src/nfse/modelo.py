@@ -26,6 +26,7 @@ SUPORTADOS = {
     "toma/CNPJ", "toma/CPF", "toma/IM", "toma/xNome", "toma/fone", "toma/email",
     "toma/end/endNac/cMun", "toma/end/endNac/CEP", "toma/end/xLgr", "toma/end/nro", "toma/end/xCpl",
     "toma/end/xBairro",
+    "indDest",  # NT 009 item 2.11: saiu do IBSCBS para o infDPS
     "serv/locPrest/cLocPrestacao", "serv/cServ/cTribNac", "serv/cServ/cTribMun", "serv/cServ/xDescServ",
     "serv/cServ/cNBS", "serv/infoCompl/xInfComp",
     "valores/vServPrest/vServ",
@@ -57,6 +58,7 @@ NOMES = [
     ("valores/vDedRed", "dedução da base de cálculo"), ("valores/trib/tribFed", "tributos federais (retenções)"),
     ("valores/trib/tribMun/BM", "benefício municipal"), ("valores/trib/tribMun/exigSusp", "ISS com exigibilidade suspensa"),
     ("valores/trib/tribMun/tpImunidade", "imunidade de ISS"), ("IBSCBS", "IBS/CBS"), ("subst", "nota substituta"),
+    ("dest", "destinatário diferente do tomador (IBS/CBS)"),
 ]
 
 
@@ -134,8 +136,9 @@ def ler_nfse(xml: bytes) -> Modelo:
         nao_suportado.append("PIS/COFINS/CSLL retidos")
     if tem_pis_cofins and g(pc + "vBCPisCofins") not in (None, g("valores/vServPrest/vServ")):
         nao_suportado.append("base do PIS/COFINS diferente do valor do serviço")
-    if g("IBSCBS/indDest") not in (None, "0"):
-        nao_suportado.append("destinatário diferente do tomador (IBS/CBS)")
+    if g("indDest") not in (None, "0") or g("IBSCBS/indDest") not in (None, "0"):
+        if "destinatário diferente do tomador (IBS/CBS)" not in nao_suportado:
+            nao_suportado.append("destinatário diferente do tomador (IBS/CBS)")
     if g("prest/regTrib/opSimpNac") == "1":
         avisos.append("empresa fora do Simples: a biblioteca monta a nota, mas esse regime ainda não foi testado em produção")
     if g("valores/trib/totTrib/vTotTrib/vTotTribFed"):

@@ -78,3 +78,25 @@ def test_formatos_do_danfse():
 def test_mesmo_xml_mesmo_pdf(cfg, cert, emissao, tomador):
     xml = nfse_de_teste(gerar_dps(cfg, cert, emissao, tomador).xml)
     assert gerar_danfse(xml) == gerar_danfse(xml)
+
+
+
+@pytest.mark.parametrize("dentro_do_ibscbs", [False, True])
+def test_danfse_mostra_destinatario_nos_dois_lugares(cfg, cert, emissao, tomador, dentro_do_ibscbs, monkeypatch):
+    """NT 009 item 2.11: dest saiu do IBSCBS para o infDPS; nota antiga ainda pode trazê-lo no IBSCBS."""
+    import nfse.danfse as danfse
+    raiz = etree.fromstring(nfse_de_teste(gerar_dps(cfg, cert, emissao, tomador).xml))
+    inf = raiz.find(f".//{{{NS}}}infDPS")
+    pai = etree.SubElement(inf, f"{{{NS}}}IBSCBS") if dentro_do_ibscbs else inf
+    dest = etree.SubElement(pai, f"{{{NS}}}dest")
+    etree.SubElement(dest, f"{{{NS}}}CNPJ").text = "11444777000242"
+    etree.SubElement(dest, f"{{{NS}}}xNome").text = "FILIAL DESTINO"
+    original, blocos = danfse._pessoa, {}
+
+    def espia(f, n, topo, base, titulo, *args, **kw):
+        blocos[titulo] = n(f"{base}/xNome")
+        return original(f, n, topo, base, titulo, *args, **kw)
+
+    monkeypatch.setattr(danfse, "_pessoa", espia)
+    assert gerar_danfse(etree.tostring(raiz)).startswith(b"%PDF")
+    assert blocos["DESTINATÁRIO DA OPERAÇÃO"] == "FILIAL DESTINO"

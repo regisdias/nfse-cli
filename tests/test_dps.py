@@ -13,7 +13,9 @@ from nfse import (
     LEIAUTE_NT009,
     LEIAUTES,
     PRODUCAO,
+    VIRADA_PRODUCAO_NT009,
     DadosInvalidos,
+    Emissao,
     Endereco,
     EsquemaInvalido,
     IbsCbs,
@@ -23,11 +25,12 @@ from nfse import (
     TotTrib,
     gerar_dps,
     id_dps,
+    leiaute_padrao,
     montar_dps,
     validar_dps,
     verificar,
 )
-from nfse.dps import NS, data_hora, dinheiro
+from nfse.dps import NS, VARIAVEL_LEIAUTE, data_hora, dinheiro
 
 from .conftest import CNPJ
 
@@ -186,12 +189,38 @@ def test_ordem_de_cada_leiaute(cfg, cert, emissao, tomador):
     xml = gerar_dps(cfg, cert, emissao, tomador).xml
     inicio = _ordem(xml, "n:infDPS")[:10]
     cserv = _ordem(xml, "n:infDPS/n:serv/n:cServ")
+    pessoas = _ordem(xml, "n:infDPS")[-4:]
     if emissao.leiaute == LEIAUTE_NT009:
         assert inicio[6:9] == ["tpEmit", "finNFSe", "cLocEmi"]
         assert cserv == ["cTribNac", "cNBS", "xDescServ"]
+        assert pessoas == ["toma", "indDest", "serv", "valores"]  # NT 009 item 2.11
     else:
         assert inicio[6:8] == ["tpEmit", "cLocEmi"]
         assert cserv == ["cTribNac", "xDescServ", "cNBS"]
+        assert pessoas == ["prest", "toma", "serv", "valores"]
+
+
+def test_nt009_indDest_mesmo_sem_tomador_e_sem_ibscbs(cfg, cert, emissao):
+    """No pacote de 24/11/2026 o indDest é obrigatório no infDPS em toda DPS (E1235 sem ele)."""
+    xml = gerar_dps(cfg, cert, emissao, None).xml
+    validar_dps(xml, emissao.leiaute_efetivo)
+    r = etree.fromstring(xml)
+    if emissao.leiaute == LEIAUTE_NT009:
+        assert _ordem(xml, "n:infDPS")[-4:] == ["prest", "indDest", "serv", "valores"]
+        assert r.findtext("n:infDPS/n:indDest", namespaces={"n": NS}) == "0"
+    else:
+        assert r.find(".//n:indDest", {"n": NS}) is None
+
+
+def test_nt009_recusa_dps_sem_indDest_no_infDPS(cfg, cert, tomador):
+    """O erro de 03/12/2026 na homologação: 'serv' inválido, esperado 'indDest'."""
+    emissao = Emissao(ambiente=HOMOLOGACAO, leiaute=LEIAUTE_NT009, serie="1", numero=1, valor=Decimal("10"),
+                      descricao="Teste.")
+    raiz = montar_dps(cfg.prestador, cfg.servico, tomador, emissao)
+    inf = raiz.find("n:infDPS", {"n": NS})
+    inf.remove(inf.find("n:indDest", {"n": NS}))
+    with pytest.raises(EsquemaInvalido, match="indDest"):
+        validar_dps(etree.tostring(raiz), LEIAUTE_NT009)
 
 
 def test_dps_de_um_leiaute_nao_passa_no_outro(cfg, cert, emissao, tomador):
@@ -201,9 +230,37 @@ def test_dps_de_um_leiaute_nao_passa_no_outro(cfg, cert, emissao, tomador):
         validar_dps(xml, outro)
 
 
-def test_leiaute_padrao_por_ambiente(emissao):
-    assert replace(emissao, leiaute=None, ambiente=HOMOLOGACAO).leiaute_efetivo == LEIAUTE_NT009
-    assert replace(emissao, leiaute=None, ambiente=PRODUCAO).leiaute_efetivo == LEIAUTE_ANTERIOR
+def test_leiaute_padrao_por_ambiente_e_data(emissao, monkeypatch):
+    monkeypatch.delenv(VARIAVEL_LEIAUTE, raising=False)
+    antes = datetime(2026, 12, 7, 2, 59, tzinfo=timezone.utc)  # 06/12 23:59 em Brasília
+    virada = datetime(2026, 12, 7, 3, 0, tzinfo=timezone.utc)  # 07/12 00:00 em Brasília
+    assert replace(emissao, leiaute=None, ambiente=HOMOLOGACAO, emitida_em=antes).leiaute_efetivo == LEIAUTE_NT009
+    assert replace(emissao, leiaute=None, ambiente=PRODUCAO, emitida_em=antes).leiaute_efetivo == LEIAUTE_ANTERIOR
+    assert replace(emissao, leiaute=None, ambiente=PRODUCAO, emitida_em=virada).leiaute_efetivo == LEIAUTE_NT009
+    assert leiaute_padrao(PRODUCAO, virada) == LEIAUTE_NT009
+    assert VIRADA_PRODUCAO_NT009 == date(2026, 12, 7)
+
+
+def test_leiaute_forcado_pela_variavel(emissao, monkeypatch):
+    depois = datetime(2027, 1, 10, tzinfo=timezone.utc)
+    monkeypatch.setenv(VARIAVEL_LEIAUTE, LEIAUTE_ANTERIOR)
+    assert leiaute_padrao(PRODUCAO, depois) == LEIAUTE_ANTERIOR
+    assert replace(emissao, leiaute=None, ambiente=PRODUCAO, emitida_em=depois).leiaute_efetivo == LEIAUTE_ANTERIOR
+    assert replace(emissao, leiaute=LEIAUTE_NT009).leiaute_efetivo == LEIAUTE_NT009  # o campo vale sobre a variável
+    monkeypatch.setenv(VARIAVEL_LEIAUTE, "20990101")
+    with pytest.raises(DadosInvalidos, match=VARIAVEL_LEIAUTE):
+        leiaute_padrao(PRODUCAO)
+
+
+def test_gerar_dps_valida_no_leiaute_da_data(cfg, cert, tomador, monkeypatch):
+    monkeypatch.delenv(VARIAVEL_LEIAUTE, raising=False)
+    for quando, leiaute in ((datetime(2026, 12, 6, 15, tzinfo=timezone.utc), LEIAUTE_ANTERIOR),
+                            (datetime(2026, 12, 7, 15, tzinfo=timezone.utc), LEIAUTE_NT009)):
+        emissao = Emissao(ambiente=PRODUCAO, serie="1", numero=1, valor=Decimal("10"), descricao="Teste.",
+                          competencia=date(2026, 12, 1), emitida_em=quando)
+        xml = gerar_dps(cfg, cert, emissao, tomador).xml
+        validar_dps(xml, leiaute)
+        assert (etree.fromstring(xml).find("n:infDPS/n:indDest", {"n": NS}) is not None) == (leiaute == LEIAUTE_NT009)
 
 
 def test_leiaute_desconhecido(prestador, servico, emissao):
@@ -224,7 +281,7 @@ def test_lucro_presumido_passa_no_xsd(cfg_presumido, cert, emissao, tomador):
     assert _ordem(xml, "n:infDPS")[-2:] == ["valores", "IBSCBS"]
     ibs = _ordem(xml, "n:infDPS/n:IBSCBS")
     if emissao.leiaute == LEIAUTE_NT009:
-        assert ibs == ["cIndOp", "indDest", "valores"]
+        assert ibs == ["cIndOp", "valores"]  # indDest foi para o infDPS
     else:
         assert ibs == ["finNFSe", "cIndOp", "indDest", "valores"]
     caminho = ".//n:IBSCBS/n:valores/n:trib/" + ("" if emissao.leiaute == LEIAUTE_NT009 else "n:gIBSCBS/")

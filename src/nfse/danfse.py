@@ -339,7 +339,9 @@ def _desenhar(f: _Folha, n: _Nota) -> None:
     topo = _pessoa(f, n, 4.34, "DPS/infDPS/prest", "PRESTADOR / FORNECEDOR", "")
     topo = _pessoa(f, n, topo, "DPS/infDPS/toma", "TOMADOR / ADQUIRENTE",
                    "TOMADOR/ADQUIRENTE DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e")
-    topo = _pessoa(f, n, topo, "DPS/infDPS/IBSCBS/dest", "DESTINATÁRIO DA OPERAÇÃO",
+    # NT 009 item 2.11: dest saiu do IBSCBS para o infDPS; nota antiga ainda o tem lá.
+    dest = "DPS/infDPS/dest" if n.no("DPS/infDPS/dest") is not None else "DPS/infDPS/IBSCBS/dest"
+    topo = _pessoa(f, n, topo, dest, "DESTINATÁRIO DA OPERAÇÃO",
                    "DESTINATÁRIO DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e", tem_im=False)
     topo = _pessoa(f, n, topo, "DPS/infDPS/interm", "INTERMEDIÁRIO DA OPERAÇÃO",
                    "INTERMEDIÁRIO DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e")
