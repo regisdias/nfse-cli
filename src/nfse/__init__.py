@@ -32,8 +32,9 @@ from .danfse import DanfseIndisponivel, gerar_danfse
 from .emissao import Config, DpsAssinada, Resultado, emitir, gerar_dps
 from .esquema import EsquemaInvalido, validar_dps
 from .sefin import Erro, FalhaComunicacao, Rejeicao, Sefin
+from .sonda import ResultadoSonda, sondar
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"
 
 __all__ = [
     "HOMOLOGACAO", "PRODUCAO",
@@ -41,6 +42,6 @@ __all__ = [
     "AssinaturaInvalida", "CertificadoInvalido", "DanfseIndisponivel", "DadosInvalidos", "EsquemaInvalido",
     "FalhaComunicacao", "Rejeicao", "Erro",
     "Certificado", "Config", "DpsAssinada", "Emissao", "Endereco", "IbsCbs", "Irrf", "PisCofins", "Prestador",
-    "Resultado", "Sefin", "Servico", "Tomador", "TotTrib",
-    "assinar", "config_de_dict", "emitir", "gerar_danfse", "gerar_dps", "id_dps", "montar_dps", "tomador_de_dict", "validar_dps", "verificar",
+    "Resultado", "ResultadoSonda", "Sefin", "Servico", "Tomador", "TotTrib",
+    "assinar", "config_de_dict", "emitir", "gerar_danfse", "gerar_dps", "id_dps", "montar_dps", "sondar", "tomador_de_dict", "validar_dps", "verificar",
 ]

@@ -9,7 +9,8 @@ TOML, em JSON), a série e o número da DPS, que é o projeto quem controla no b
  "serie": "1", "numero": 7, "valor": "9000.00", "descricao": "...", "tomador": {...}}
 ```
 
-Ações: `emitir`, `dps` (assina e valida sem enviar), `consultar`, `baixar`, `danfse`. Resposta `{"ok": true, ...}`
+Ações: `emitir`, `dps` (assina e valida sem enviar), `consultar`, `baixar`, `danfse` e `sondar` (sonda de leiaute na
+homologação, sem gerar nota: [sonda.md](sonda.md); responde `ok: true` com a `situacao`). Resposta `{"ok": true, ...}`
 ou `{"ok": false, "erro": "rejeicao" | "dados" | "certificado" | "comunicacao", ...}`; `comunicacao` pode ser
 repetida, porque `emitir` consulta a DPS antes de enviar. Detalhes no cabeçalho de `handler.py`.
 

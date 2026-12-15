@@ -126,3 +126,24 @@ def test_danfse_de_xml():
     xml = nfse_de_teste(h.handler({"acao": "dps", **NOTA})["xml_dps"].encode())
     r = h.handler({"acao": "danfse", "xml": xml.decode()})
     assert base64.b64decode(r["pdf_base64"]).startswith(b"%PDF")
+
+
+def test_sondar_na_homologacao_sem_gerar_nota(monkeypatch):
+    falsa = SefinFalsa(rejeitar={"erros": [{"Codigo": "E0008", "Descricao": "Data de emissão posterior."}]})
+    monkeypatch.setattr(h, "sefin", lambda cnpj, ambiente: falsa)
+    r = h.handler({"acao": "sondar", "config": CONFIG})
+    assert r["ok"] is True and r["situacao"] == "ok" and r["codigos"] == ["E0008"]
+    assert r["versao"] == "1.02" and r["versao_nfse_cli"] and r["leiautes_conhecidos"]
+
+
+def test_sondar_recusa_de_formato_volta_ok_true_com_a_situacao(monkeypatch):
+    falsa = SefinFalsa(rejeitar={"erros": [{"Codigo": "E1235", "Descricao": "Falha no esquema XML do DF-e."}]})
+    monkeypatch.setattr(h, "sefin", lambda cnpj, ambiente: falsa)
+    r = h.handler({"acao": "sondar", "config": CONFIG})
+    assert r["ok"] is True and r["situacao"] == "formato"
+
+
+def test_sondar_nunca_na_producao(sefin, monkeypatch):
+    monkeypatch.setenv("NFSE_PRODUCAO_LIBERADA", "1")
+    r = h.handler({"acao": "sondar", "config": CONFIG, "ambiente": "producao"})
+    assert r["ok"] is False and r["erro"] == "dados" and "homologação" in r["mensagem"]

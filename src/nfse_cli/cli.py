@@ -347,6 +347,27 @@ def cmd_consultar(aj: Ajustes, args) -> None:
     print(f"{id_dps}: " + (f"virou a NFS-e {chave}" if chave else "não gerou nota"))
 
 
+SAIDA_SONDA = {nfse.sonda.OK: 0, nfse.sonda.FORMATO: 2, nfse.sonda.INDISPONIVEL: 3}
+
+
+def cmd_sondar(aj: Ajustes, args) -> None:
+    """A Sefin de homologação ainda aceita a DPS desta versão? Sem gerar nota (nfse.sonda)."""
+    r = nfse.sondar(aj.cfg, carregar_certificado(aj))
+    codigos = ", ".join(r.codigos) or "-"
+    if r.situacao == nfse.sonda.FORMATO:
+        print(f"ATENÇÃO: a homologação recusou o leiaute {r.versao} ({r.leiaute}): {codigos}")
+        for m in r.mensagens:
+            print(f"  {m}")
+        print("A Sefin mudou o leiaute: a emissão vai falhar quando a produção mudar também. Atualize: nfse atualizar")
+    elif r.situacao == nfse.sonda.INDISPONIVEL:
+        print(f"Sem resposta da homologação (HTTP {r.status or '-'}): a sonda não diz nada do leiaute. Tente depois.")
+    else:
+        print(f"ok: a homologação aceita o leiaute {r.versao} ({r.leiaute}); resposta {codigos}, nenhuma nota gerada"
+              + (f" (aceitou: nota de homologação {r.chave_acesso})" if r.chave_acesso else ""))
+    if r.situacao != nfse.sonda.OK:
+        raise SystemExit(SAIDA_SONDA[r.situacao])
+
+
 def cmd_baixar(aj: Ajustes, args) -> None:
     cert = carregar_certificado(aj)
     xml = nfse.Sefin(cert, _ambiente(args)).baixar_nfse(args.chave)
@@ -403,6 +424,7 @@ def montar_parser() -> argparse.ArgumentParser:
     g.add_argument("--id")
     g.add_argument("--numero", type=int)
     p.add_argument("--serie", help="série da DPS (padrão: a da configuração; o Emissor Web usa 70000)")
+    sub.add_parser("sondar", help="confere se a homologação da Sefin ainda aceita o leiaute desta versão (sem gerar nota)")
     p = sub.add_parser("baixar", help="baixa o XML de uma NFS-e pela chave")
     ambiente(p)
     p.add_argument("chave")
@@ -426,6 +448,7 @@ COMANDOS = {
     "dps": cmd_dps,
     "emitir": cmd_emitir,
     "consultar": cmd_consultar,
+    "sondar": cmd_sondar,
     "baixar": cmd_baixar,
     "danfse": cmd_danfse,
 }

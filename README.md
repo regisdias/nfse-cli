@@ -256,6 +256,7 @@ Em outro projeto, instale por versão: `pip install 'nfse-cli @ git+https://gith
 - [Como a emissão funciona](docs/emissao.md): assinatura, validação, reenvio seguro e as armadilhas da API.
 - [PDF da nota (DANFSe)](docs/danfse.md): por que o PDF é gerado aqui e o que a Nota Técnica 008 exige.
 - [AWS Lambda](docs/lambda.md): evento, certificado no Secrets Manager e empacotamento.
+- [Sonda de leiaute](docs/sonda.md): `nfse sondar` confere, sem gerar nota, se a homologação ainda aceita o leiaute.
 
 ## Contribuir
 

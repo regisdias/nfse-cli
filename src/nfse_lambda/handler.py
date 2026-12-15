@@ -16,6 +16,7 @@ Evento:
   {"acao": "dps", ...mesmos campos}        DPS assinada e validada, sem enviar
   {"acao": "consultar", "config", "ambiente", "serie", "numero"}  ou  {"id_dps"}
   {"acao": "baixar", "config", "ambiente", "chave"}
+  {"acao": "sondar", "config": {...}}     sonda de leiaute na homologação, sem gerar nota (nfse.sonda)
   {"acao": "danfse", "xml": "<NFSe...>"}  ou  {"config", "ambiente", "chave"}  (pacote com o extra danfse)
 
 Resposta: {"ok": true, ...} ou {"ok": false, "erro": "rejeicao"|"dados"|"certificado"|"acesso"|"comunicacao", ...}.
@@ -195,7 +196,19 @@ def acao_danfse(evento: dict) -> dict:
     return {"pdf_base64": base64.b64encode(pdf).decode()}
 
 
-ACOES = {"emitir": acao_emitir, "dps": acao_dps, "consultar": acao_consultar, "baixar": acao_baixar, "danfse": acao_danfse}
+def acao_sondar(evento: dict) -> dict:
+    """Sonda de leiaute (nfse.sonda): só homologação, nenhuma nota. `ok: true` mesmo com recusa de formato;
+    quem chama lê `situacao` (ok, formato, indisponivel)."""
+    cfg = _config(evento)
+    if evento.get("ambiente", "homologacao") != "homologacao":
+        raise ErroEvento("a sonda só roda na homologação")
+    cnpj = cfg.prestador.cnpj
+    r = nfse.sondar(cfg, certificado(cnpj), sefin=sefin(cnpj, nfse.HOMOLOGACAO))
+    log.info("sonda %s (leiaute %s, versao %s): %s", r.situacao, r.leiaute, r.versao, ", ".join(r.codigos) or "-")
+    return {**r.como_dict(), "versao_nfse_cli": nfse.__version__}
+
+
+ACOES = {"sondar": acao_sondar, "emitir": acao_emitir, "dps": acao_dps, "consultar": acao_consultar, "baixar": acao_baixar, "danfse": acao_danfse}
 
 
 def handler(evento: dict, contexto=None) -> dict:

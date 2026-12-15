@@ -2,6 +2,15 @@
 
 Formato de [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões em [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.6.0] - 2026-12-15
+
+### Adicionado
+- Sonda de leiaute (`nfse.sondar`, comando `nfse sondar`, ação `sondar` da Lambda): manda à homologação uma DPS
+  com a configuração real e `dhEmi` dois dias no futuro; a Sefin valida o esquema antes das regras, então a
+  recusa de regra (E0008) quer dizer que o leiaute passou, sem gerar nota. Recusa por esquema (E1235) avisa que a
+  Sefin mudou o leiaute antes de a produção mudar também. Série 49999, fora da numeração de quem emite.
+  Ver docs/sonda.md.
+
 ## [0.5.0] - 2026-12-15
 
 ### Corrigido

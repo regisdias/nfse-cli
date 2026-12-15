@@ -177,3 +177,19 @@ def test_numero_ja_usado_na_sefin_e_pulado(aj, monkeypatch):
 
     assert cli._proximo_numero(aj, nfse.PRODUCAO, EmitirArgs(), Sefin()) == 4
     assert cli.ultimo_numero(CNPJ, nfse.PRODUCAO, "1") == 3
+
+
+@pytest.mark.parametrize("rejeitar, saida, texto", [
+    ({"erros": [{"Codigo": "E0008", "Descricao": "Data de emissão posterior."}]}, None, "ok: a homologação aceita o leiaute 1.02"),
+    ({"erros": [{"Codigo": "E1235", "Descricao": "Falha no esquema XML do DF-e."}]}, 2, "ATENÇÃO"),
+])
+def test_cmd_sondar(aj, monkeypatch, capsys, rejeitar, saida, texto):
+    monkeypatch.delenv("NFSE_LEIAUTE", raising=False)
+    monkeypatch.setattr(nfse.sonda, "Sefin", lambda cert, ambiente, leiaute=None: SefinFalsa(rejeitar=rejeitar))
+    if saida is None:
+        cli.cmd_sondar(aj, None)
+    else:
+        with pytest.raises(SystemExit) as e:
+            cli.cmd_sondar(aj, None)
+        assert e.value.code == saida
+    assert texto in capsys.readouterr().out
