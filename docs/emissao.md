@@ -20,17 +20,18 @@ Erros da Sefin (`E0xxx`) viram `nfse.Rejeicao` e não adianta tentar de novo; re
   calcula (E0714). `assinatura._c14n` canonicaliza uma cópia do elemento como raiz, e
   `test_c14n_confere_com_implementacao_independente` confere contra o `canonicalize` em Python puro da stdlib.
 - **Prefixo de namespace é rejeitado** (E1228): `Signature`, nunca `ds:Signature`.
-- **Dois leiautes com o mesmo nome "1.01".** A NT 009 mudou o conteúdo sem mudar a versão: `finNFSe` passou a
-  ser obrigatório logo depois de `tpEmit`, `cNBS` foi para antes de `xDescServ`, `CST` e `cClassTrib` saíram
-  do `gIBSCBS` (release 1, item 2.16) e `indDest` saiu do `IBSCBS` para o `infDPS`, logo depois de `toma`,
-  obrigatório em toda DPS, com ou sem IBS/CBS (release 2, item 2.11). Cada pacote oficial fica em
-  `src/nfse/esquemas/<data>/`: `20260209` é o da produção até a virada; `20261124` é o da produção restrita
-  (releases 1 e 2; o de 20/10/2026, só com o release 1, saiu porque a homologação passou a recusá-lo com `E1235`
-  "esperado `indDest`" em 03/12/2026). `nfse.leiaute_padrao(ambiente, quando)` escolhe: homologação sempre na
-  NT 009; produção a partir de `nfse.VIRADA_PRODUCAO_NT009` (07/12/2026, pelo cronograma oficial de 27/11/2026),
-  no horário de Brasília. Se a Sefin adiar ou antecipar, `NFSE_LEIAUTE=<pacote>` força um pacote sem versão
-  nova (o campo `Emissao.leiaute` vale sobre ela). Sinal de leiaute errado: `E1235` falando de `finNFSe` ou
-  `indDest`.
+- **Leiautes 1.01 e 1.02.** A NT 009 primeiro mudou o conteúdo sem mudar a versão (`finNFSe` logo depois de
+  `tpEmit`, `cNBS` antes de `xDescServ`, `CST` e `cClassTrib` fora do `gIBSCBS`, `indDest` no `infDPS` logo
+  depois de `toma`, obrigatório em toda DPS) e, com o release 3 (07/12/2026 na produção restrita, 08/12 na
+  produção), virou o leiaute **1.02**: `versao="1.02"`, pacote oficial de 08/12/2026, também com `emitRepres`
+  opcional e a série da DPS na chave da NFS-e (que passa a ter 4 posições alfanuméricas). Cada pacote oficial fica
+  em `src/nfse/esquemas/<data>/`: `20260209` (1.01) e `20261208` (1.02). A homologação só aceita a 1.02 desde
+  07/12/2026 (com a 1.01, `E1235` "The value '1.01' is invalid according to its datatype TVerNFSe"). A produção
+  tem dois endpoints em paralelo: o atual (`/SefinNacional`) só com a 1.01 e o `/v2` só com a 1.02, até a 1.01
+  ser descontinuada em nota técnica própria. `nfse.leiaute_padrao(ambiente)` escolhe a 1.02 na homologação e a
+  1.01 na produção; `NFSE_LEIAUTE=20261208` leva a produção para a 1.02 e para o `/v2` (`sefin.url_base`).
+  O campo `Emissao.leiaute` vale sobre a variável. Sinal de leiaute errado: `E1235` falando de `versao`,
+  `finNFSe` ou `indDest`.
 - **Próximos releases da NT 009, ainda sem XSD publicado:** o 3 (07/12/2026: condomínios, série da DPS na chave
   da NFS-e, NT 009 v1.02) e o 4 (24/12/2026: Simples Nacional, `opSimpNac` 4, `regApIBSCBSSN` e `cAtvSN`, item
   2.4). Pelo texto da NT, os campos novos do Simples são opcionais; conferir quando o pacote sair.

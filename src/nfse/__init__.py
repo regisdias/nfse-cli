@@ -12,7 +12,7 @@ from .dps import (
     LEIAUTE_NT009,
     LEIAUTES,
     PRODUCAO,
-    VIRADA_PRODUCAO_NT009,
+    VERSOES,
     DadosInvalidos,
     Emissao,
     Endereco,
@@ -33,11 +33,11 @@ from .emissao import Config, DpsAssinada, Resultado, emitir, gerar_dps
 from .esquema import EsquemaInvalido, validar_dps
 from .sefin import Erro, FalhaComunicacao, Rejeicao, Sefin
 
-__version__ = "0.4.3"
+__version__ = "0.5.0"
 
 __all__ = [
     "HOMOLOGACAO", "PRODUCAO",
-    "LEIAUTES", "LEIAUTE_ANTERIOR", "LEIAUTE_NT009", "VIRADA_PRODUCAO_NT009", "leiaute_padrao",
+    "LEIAUTES", "LEIAUTE_ANTERIOR", "LEIAUTE_NT009", "VERSOES", "leiaute_padrao",
     "AssinaturaInvalida", "CertificadoInvalido", "DanfseIndisponivel", "DadosInvalidos", "EsquemaInvalido",
     "FalhaComunicacao", "Rejeicao", "Erro",
     "Certificado", "Config", "DpsAssinada", "Emissao", "Endereco", "IbsCbs", "Irrf", "PisCofins", "Prestador",

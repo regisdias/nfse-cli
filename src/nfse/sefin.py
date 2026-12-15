@@ -16,12 +16,26 @@ import urllib.request
 from dataclasses import dataclass, field
 
 from .certificado import Certificado
-from .dps import HOMOLOGACAO, PRODUCAO, DadosInvalidos
+from .dps import HOMOLOGACAO, LEIAUTE_NT009, PRODUCAO, DadosInvalidos, leiaute_padrao
 
 URLS = {
     HOMOLOGACAO: "https://sefin.producaorestrita.nfse.gov.br/SefinNacional",
     PRODUCAO: "https://sefin.nfse.gov.br/SefinNacional",
 }
+"""Endpoint atual. Na homologação ele já recebe a 1.02 (NT 009); na produção, só a 1.01."""
+
+URL_PRODUCAO_V2 = "https://sefin.nfse.gov.br/v2"
+"""Produção da 1.02 (NT 009), em paralelo com o atual desde 08/12/2026: só aceita a 1.02.
+A homologação não tem /v2 (404 em 15/12/2026)."""
+
+
+def url_base(ambiente: int, leiaute: str | None = None) -> str:
+    """Endpoint da Sefin para o ambiente e o pacote (None: o do ambiente, leiaute_padrao)."""
+    if ambiente not in URLS:
+        raise ValueError(f"ambiente inválido: {ambiente}")
+    if ambiente == PRODUCAO and (leiaute or leiaute_padrao(ambiente)) == LEIAUTE_NT009:
+        return URL_PRODUCAO_V2
+    return URLS[ambiente]
 
 
 @dataclass(frozen=True)
@@ -90,11 +104,9 @@ def _erros(corpo: dict) -> list[Erro]:
 
 
 class Sefin:
-    def __init__(self, cert: Certificado, ambiente: int, timeout: float = 60):
-        if ambiente not in URLS:
-            raise ValueError(f"ambiente inválido: {ambiente}")
+    def __init__(self, cert: Certificado, ambiente: int, timeout: float = 60, leiaute: str | None = None):
+        self.base = url_base(ambiente, leiaute)
         self.ambiente = ambiente
-        self.base = URLS[ambiente]
         self.timeout = timeout
         self._ctx = cert.contexto_tls()
 

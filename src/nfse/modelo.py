@@ -248,8 +248,10 @@ def _fluxos(pdf: bytes):
 
 
 def chave_valida(chave: str) -> bool:
-    """50 dígitos: município IBGE (7), ambiente (1), tipo de inscrição (1), CNPJ/CPF (14), número (13)..."""
-    return (len(chave) == 50 and chave.isdigit() and municipio(chave[:7]) is not None
+    """50 posições: município IBGE (7), ambiente (1), tipo de inscrição (1), CNPJ/CPF (14), número (13)...
+    Na 1.02 a chave termina com a série da DPS (5), 4 posições alfanuméricas e o DV."""
+    return (len(chave) == 50 and (chave.isdigit() or re.fullmatch(r"[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]", chave))
+            and municipio(chave[:7]) is not None
             and chave[7] in "12" and chave[8] in "12")
 
 

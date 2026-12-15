@@ -24,6 +24,10 @@ def _esquema(leiaute: str, nome: str) -> etree.XMLSchema:
 
 def validar_dps(xml: bytes, leiaute: str) -> None:
     """`leiaute` é um de `nfse.LEIAUTES` (o mesmo usado para montar a DPS)."""
-    esquema = _esquema(leiaute, "DPS_v1.01.xsd")
+    from .dps import LEIAUTES, VERSOES
+
+    if leiaute not in LEIAUTES:
+        raise ValueError(f"leiaute desconhecido: {leiaute}")
+    esquema = _esquema(leiaute, f"DPS_v{VERSOES[leiaute]}.xsd")
     if not esquema.validate(etree.fromstring(xml)):
         raise EsquemaInvalido([f"linha {e.line}: {e.message}" for e in esquema.error_log])

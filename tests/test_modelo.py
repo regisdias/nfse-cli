@@ -120,6 +120,13 @@ def test_chave():
     assert not chave_valida(CHAVE[:-1])
 
 
+def test_chave_da_1_02_com_serie_e_codigo_alfanumerico():
+    """Leiaute 1.02: ... AnoMes (4) + série da DPS (5) + código alfanumérico (4) + DV."""
+    chave = "3550308" + "2" + "2" + CNPJ + "0000000000007" + "2612" + "00001" + "A7Z3" + "0"
+    assert len(chave) == 50 and chave_valida(chave) and cnpj_da_chave(chave) == CNPJ
+    assert not chave_valida(chave[:-5] + "a7z30")  # minúscula fora do padrão
+
+
 def _pdf(conteudo: bytes) -> bytes:
     fluxo = zlib.compress(conteudo)
     cabecalho = b"%%PDF-1.7\n1 0 obj\n<</Length %d/Filter/FlateDecode>>\nstream\n" % len(fluxo)

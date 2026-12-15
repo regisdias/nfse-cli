@@ -2,6 +2,22 @@
 
 Formato de [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões em [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.5.0] - 2026-12-15
+
+### Corrigido
+- Homologação no leiaute **1.02** (NT 009, pacote oficial de esquemas de 08/12/2026): desde 07/12/2026 a produção
+  restrita recusa toda DPS com `versao="1.01"` (HTTP 400 `E1235` "The value '1.01' is invalid according to its
+  datatype TVerNFSe"). A DPS sai com `versao="1.02"` e é validada contra o pacote `20261208`, que substitui o de
+  24/11/2026 (nenhum endpoint da Sefin aceita mais a 1.01 com o conteúdo da NT 009).
+- Produção volta ao leiaute 1.01 (pacote `20260209`): o endpoint atual (`/SefinNacional`) segue só com a 1.01
+  (NT 004 + NT 007); a 1.02 entrou na produção em 08/12/2026 por um endpoint novo, `/v2`. A virada automática de
+  07/12/2026 da 0.4.3 mandaria a produção para um leiaute que ela não aceita.
+- `chave_valida` (nota modelo do `configurar`) aceita a chave da 1.02, com 4 posições alfanuméricas.
+
+### Mudado
+- `NFSE_LEIAUTE=20261208` leva a produção para a 1.02 pelo endpoint `/v2` (`sefin.url_base`; `Sefin` recebe
+  `leiaute`). Saem `VIRADA_PRODUCAO_NT009` e o pacote `20261124`; entra `VERSOES` (versão de cada pacote).
+
 ## [0.4.3] - 2026-12-03
 
 ### Corrigido

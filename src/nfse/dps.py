@@ -1,11 +1,11 @@
-"""Montagem da DPS (Declaração de Prestação de Serviço), leiaute 1.01.
+"""Montagem da DPS (Declaração de Prestação de Serviço), leiautes 1.01 e 1.02.
 
 A ordem dos elementos segue a sequência do XSD oficial (`esquemas/`).
 Só cobre o caso de emissão pelo próprio prestador (tpEmit = 1), com
 serviço prestado no Brasil; o resto do leiaute entra quando for preciso.
 
-O leiaute continua se chamando "1.01", mas o conteúdo mudou com a NT 009:
-cada pacote oficial de esquemas fica numa pasta com a data de publicação.
+A NT 009 é o leiaute 1.02 (versao="1.02"); a 1.01 segue no endpoint atual da
+produção. Cada pacote oficial de esquemas fica numa pasta com a data de publicação.
 """
 
 from __future__ import annotations
@@ -19,7 +19,6 @@ from decimal import ROUND_HALF_UP, Decimal
 from lxml import etree
 
 NS = "http://www.sped.fazenda.gov.br/nfse"
-VERSAO = "1.01"
 FUSO_BRASILIA = timezone(timedelta(hours=-3))
 
 PRODUCAO = 1
@@ -27,39 +26,35 @@ HOMOLOGACAO = 2
 
 # Pacotes de esquemas (pasta em esquemas/), pela data de publicação.
 LEIAUTE_ANTERIOR = "20260209"
-"""Pacote 1.01 de 09/02/2026: o que a produção aceita até a virada da NT 009."""
-LEIAUTE_NT009 = "20261124"
-"""Pacote da produção restrita de 24/11/2026 (NT 009 v1.01, releases 1 e 2):
-finNFSe obrigatório logo depois de tpEmit, cNBS antes de xDescServ, CST e
-cClassTrib direto em IBSCBS/valores/trib e indDest obrigatório no infDPS,
-logo depois de toma (antes ficava dentro do IBSCBS)."""
+"""Leiaute 1.01 (NT 004 + NT 007), pacote de 09/02/2026: o que o endpoint atual da
+produção (/SefinNacional) aceita, em paralelo com o /v2, até a 1.01 ser descontinuada
+(data a sair em nota técnica própria)."""
+LEIAUTE_NT009 = "20261208"
+"""Leiaute 1.02 (NT 009, releases 1 a 3), pacote oficial de 08/12/2026. A produção
+restrita (homologação) só aceita este desde 07/12/2026: com versao="1.01" ela recusa
+a DPS com E1235 (TVerNFSe). Na produção, a 1.02 vai só pelo endpoint /v2."""
 LEIAUTES = (LEIAUTE_ANTERIOR, LEIAUTE_NT009)
 
-VIRADA_PRODUCAO_NT009 = date(2026, 12, 7)
-"""Entrada dos releases 1 e 2 da NT 009 na produção da Sefin, pelo cronograma
-oficial de 27/11/2026 (gov.br/nfse > Atualizações e implantações > Cronograma
-das releases da Nota Técnica 009). Se a data mudar, `NFSE_LEIAUTE` resolve sem
-versão nova."""
+VERSOES = {LEIAUTE_ANTERIOR: "1.01", LEIAUTE_NT009: "1.02"}
+"""Atributo `versao` da DPS em cada pacote (o tipo TVerNFSe de cada um)."""
+VERSAO = VERSOES[LEIAUTE_ANTERIOR]
+"""Versão do leiaute anterior; use VERSOES[leiaute]."""
 
 VARIAVEL_LEIAUTE = "NFSE_LEIAUTE"
-"""Variável de ambiente que força um pacote de LEIAUTES em qualquer ambiente."""
+"""Variável de ambiente que força um pacote de LEIAUTES em qualquer ambiente
+(ex.: NFSE_LEIAUTE=20261208 leva a produção para a 1.02, pelo endpoint /v2)."""
 
 
 def leiaute_padrao(ambiente: int, quando: datetime | None = None) -> str:
-    """Pacote que a Sefin aceita no ambiente, na data `quando` (agora, se None).
-
-    A produção restrita já está na NT 009; a produção vira em VIRADA_PRODUCAO_NT009,
-    no horário de Brasília. `NFSE_LEIAUTE` vale sobre as duas regras.
-    """
+    """Pacote que a Sefin aceita no ambiente: a homologação só a 1.02; a produção,
+    a 1.01 no endpoint atual. `NFSE_LEIAUTE` vale sobre as duas regras. `quando` fica
+    para a virada da produção, quando a 1.01 tiver data para sair."""
     forcado = os.environ.get(VARIAVEL_LEIAUTE, "").strip()
     if forcado:
         if forcado not in LEIAUTES:
             raise DadosInvalidos(f"{VARIAVEL_LEIAUTE}={forcado} não é um leiaute conhecido ({', '.join(LEIAUTES)})")
         return forcado
-    if ambiente == HOMOLOGACAO:
-        return LEIAUTE_NT009
-    dia = (quando or datetime.now(timezone.utc)).astimezone(FUSO_BRASILIA).date()
-    return LEIAUTE_NT009 if dia >= VIRADA_PRODUCAO_NT009 else LEIAUTE_ANTERIOR
+    return LEIAUTE_NT009 if ambiente == HOMOLOGACAO else LEIAUTE_ANTERIOR
 
 
 class DadosInvalidos(ValueError):
@@ -309,7 +304,7 @@ def montar_dps(prestador: Prestador, servico: Servico, tomador: Tomador | None, 
         raise DadosInvalidos("competência não pode ser posterior à emissão (E0015)")
 
     dps = etree.Element(f"{{{NS}}}DPS", nsmap={None: NS})
-    dps.set("versao", VERSAO)
+    dps.set("versao", VERSOES[leiaute])
     inf = _el(dps, "infDPS")
     inf.set("Id", id_dps(prestador.cod_municipio, prestador.cnpj, emissao.serie, emissao.numero))
 

@@ -80,7 +80,7 @@ def emitir(
         info_complementar=info_complementar,
     )
     dps = gerar_dps(cfg, cert, emissao, tomador)
-    sefin = sefin or Sefin(cert, ambiente)
+    sefin = sefin or Sefin(cert, ambiente, leiaute=emissao.leiaute_efetivo)
 
     # Se um envio anterior desta mesma DPS deu timeout mas gerou a nota, devolve a nota.
     chave = sefin.consultar_dps(dps.id)

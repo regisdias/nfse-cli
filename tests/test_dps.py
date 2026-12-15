@@ -13,7 +13,7 @@ from nfse import (
     LEIAUTE_NT009,
     LEIAUTES,
     PRODUCAO,
-    VIRADA_PRODUCAO_NT009,
+    VERSOES,
     DadosInvalidos,
     Emissao,
     Endereco,
@@ -201,7 +201,7 @@ def test_ordem_de_cada_leiaute(cfg, cert, emissao, tomador):
 
 
 def test_nt009_indDest_mesmo_sem_tomador_e_sem_ibscbs(cfg, cert, emissao):
-    """No pacote de 24/11/2026 o indDest é obrigatório no infDPS em toda DPS (E1235 sem ele)."""
+    """Desde o pacote de 24/11/2026 (e no 1.02) o indDest é obrigatório no infDPS em toda DPS (E1235 sem ele)."""
     xml = gerar_dps(cfg, cert, emissao, None).xml
     validar_dps(xml, emissao.leiaute_efetivo)
     r = etree.fromstring(xml)
@@ -230,20 +230,48 @@ def test_dps_de_um_leiaute_nao_passa_no_outro(cfg, cert, emissao, tomador):
         validar_dps(xml, outro)
 
 
-def test_leiaute_padrao_por_ambiente_e_data(emissao, monkeypatch):
+def test_leiaute_padrao_por_ambiente(emissao, monkeypatch):
+    """Homologação só na 1.02 desde 07/12/2026; produção na 1.01 do endpoint atual, em qualquer data."""
     monkeypatch.delenv(VARIAVEL_LEIAUTE, raising=False)
-    antes = datetime(2026, 12, 7, 2, 59, tzinfo=timezone.utc)  # 06/12 23:59 em Brasília
-    virada = datetime(2026, 12, 7, 3, 0, tzinfo=timezone.utc)  # 07/12 00:00 em Brasília
-    assert replace(emissao, leiaute=None, ambiente=HOMOLOGACAO, emitida_em=antes).leiaute_efetivo == LEIAUTE_NT009
-    assert replace(emissao, leiaute=None, ambiente=PRODUCAO, emitida_em=antes).leiaute_efetivo == LEIAUTE_ANTERIOR
-    assert replace(emissao, leiaute=None, ambiente=PRODUCAO, emitida_em=virada).leiaute_efetivo == LEIAUTE_NT009
-    assert leiaute_padrao(PRODUCAO, virada) == LEIAUTE_NT009
-    assert VIRADA_PRODUCAO_NT009 == date(2026, 12, 7)
+    for quando in (datetime(2026, 12, 6, 15, tzinfo=timezone.utc), datetime(2026, 12, 15, 15, tzinfo=timezone.utc)):
+        assert replace(emissao, leiaute=None, ambiente=HOMOLOGACAO, emitida_em=quando).leiaute_efetivo == LEIAUTE_NT009
+        assert replace(emissao, leiaute=None, ambiente=PRODUCAO, emitida_em=quando).leiaute_efetivo == LEIAUTE_ANTERIOR
+    assert VERSOES == {LEIAUTE_ANTERIOR: "1.01", LEIAUTE_NT009: "1.02"}
+
+
+def test_versao_da_dps_por_leiaute(cfg, cert, emissao, tomador):
+    """O erro de 11/12/2026 na homologação: E1235, 'versao' 1.01 inválido para TVerNFSe."""
+    raiz = etree.fromstring(gerar_dps(cfg, cert, emissao, tomador).xml)
+    assert raiz.get("versao") == ("1.02" if emissao.leiaute == LEIAUTE_NT009 else "1.01")
+
+
+def test_nt009_recusa_versao_1_01(cfg, cert, tomador):
+    emissao = Emissao(ambiente=HOMOLOGACAO, leiaute=LEIAUTE_NT009, serie="1", numero=1, valor=Decimal("10"),
+                      descricao="Teste.")
+    raiz = montar_dps(cfg.prestador, cfg.servico, tomador, emissao)
+    raiz.set("versao", "1.01")
+    with pytest.raises(EsquemaInvalido, match="versao"):
+        validar_dps(etree.tostring(raiz), LEIAUTE_NT009)
+
+
+def test_url_da_sefin_por_ambiente_e_leiaute(monkeypatch):
+    from nfse.sefin import URL_PRODUCAO_V2, URLS, url_base
+
+    monkeypatch.delenv(VARIAVEL_LEIAUTE, raising=False)
+    assert url_base(HOMOLOGACAO) == URLS[HOMOLOGACAO] == "https://sefin.producaorestrita.nfse.gov.br/SefinNacional"
+    assert url_base(PRODUCAO) == URLS[PRODUCAO] == "https://sefin.nfse.gov.br/SefinNacional"
+    assert url_base(PRODUCAO, LEIAUTE_NT009) == URL_PRODUCAO_V2 == "https://sefin.nfse.gov.br/v2"
+    monkeypatch.setenv(VARIAVEL_LEIAUTE, LEIAUTE_NT009)
+    assert url_base(PRODUCAO) == URL_PRODUCAO_V2
+    assert url_base(HOMOLOGACAO) == URLS[HOMOLOGACAO]  # a homologação não tem /v2
+    with pytest.raises(ValueError, match="ambiente"):
+        url_base(3)
 
 
 def test_leiaute_forcado_pela_variavel(emissao, monkeypatch):
     depois = datetime(2027, 1, 10, tzinfo=timezone.utc)
     monkeypatch.setenv(VARIAVEL_LEIAUTE, LEIAUTE_ANTERIOR)
+    assert leiaute_padrao(HOMOLOGACAO, depois) == LEIAUTE_ANTERIOR
     assert leiaute_padrao(PRODUCAO, depois) == LEIAUTE_ANTERIOR
     assert replace(emissao, leiaute=None, ambiente=PRODUCAO, emitida_em=depois).leiaute_efetivo == LEIAUTE_ANTERIOR
     assert replace(emissao, leiaute=LEIAUTE_NT009).leiaute_efetivo == LEIAUTE_NT009  # o campo vale sobre a variável
@@ -252,12 +280,11 @@ def test_leiaute_forcado_pela_variavel(emissao, monkeypatch):
         leiaute_padrao(PRODUCAO)
 
 
-def test_gerar_dps_valida_no_leiaute_da_data(cfg, cert, tomador, monkeypatch):
+def test_gerar_dps_valida_no_leiaute_do_ambiente(cfg, cert, tomador, monkeypatch):
     monkeypatch.delenv(VARIAVEL_LEIAUTE, raising=False)
-    for quando, leiaute in ((datetime(2026, 12, 6, 15, tzinfo=timezone.utc), LEIAUTE_ANTERIOR),
-                            (datetime(2026, 12, 7, 15, tzinfo=timezone.utc), LEIAUTE_NT009)):
-        emissao = Emissao(ambiente=PRODUCAO, serie="1", numero=1, valor=Decimal("10"), descricao="Teste.",
-                          competencia=date(2026, 12, 1), emitida_em=quando)
+    for ambiente, leiaute in ((PRODUCAO, LEIAUTE_ANTERIOR), (HOMOLOGACAO, LEIAUTE_NT009)):
+        emissao = Emissao(ambiente=ambiente, serie="1", numero=1, valor=Decimal("10"), descricao="Teste.",
+                          competencia=date(2026, 12, 1), emitida_em=datetime(2026, 12, 15, 15, tzinfo=timezone.utc))
         xml = gerar_dps(cfg, cert, emissao, tomador).xml
         validar_dps(xml, leiaute)
         assert (etree.fromstring(xml).find("n:infDPS/n:indDest", {"n": NS}) is not None) == (leiaute == LEIAUTE_NT009)
