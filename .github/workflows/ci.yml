@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
   workflow_dispatch:
 
@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: pip install -e '.[dev]'
-      - run: pytest -q
+      - run: NFSE_PYTHON=python sh scripts/validar.sh
 
   nucleo:
     name: Núcleo sem o reportlab
@@ -39,7 +39,7 @@ jobs:
           python-version: "3.13"
       # Instala só as dependências do núcleo: o que não for lxml ou cryptography quebra aqui.
       - run: pip install -e . pytest
-      - run: pytest -q
+      - run: NFSE_PYTHON=python sh scripts/validar.sh
 
   lambda:
     name: Pacote da Lambda

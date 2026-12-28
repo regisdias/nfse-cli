@@ -20,12 +20,25 @@ documento fiscal.
 ## Ambiente
 
 ```bash
-python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
-.venv/bin/pytest
+sh scripts/validar.sh --preparar      # cria o .venv com as dependências de desenvolvimento
+git config core.hooksPath .githooks   # liga o pre-push, uma vez por clone
+sh scripts/validar.sh                 # a validação: guarda de segredos + toda a bateria pytest
 ```
+
+`scripts/validar.sh` é o que o `pre-push` e o CI conferem: recusa certificado, chave ou `config.toml`
+versionado e roda o `pytest` com `PYTHONPATH=src` (o código do checkout, não o instalado). As partes principais
+têm teste próprio: montagem da DPS nos dois leiautes contra o XSD (`test_dps.py`), assinatura XMLDSig
+(`test_assinatura.py`), cliente HTTP da Sefin com a rede simulada (`test_sefin.py`) e o fluxo de emissão
+(`test_emissao.py`).
 
 Os testes rodam sem internet e sem certificado real. Os que falam com a Sefin de homologação são marcados e só
 rodam quando pedidos, com certificado configurado: `.venv/bin/pytest -m homologacao`.
+
+## Branches
+
+`main` é o que está publicado (cada versão tem tag e release); `develop` junta o que vai para a próxima versão.
+Toda mudança nasce de `develop` numa branch própria (`feat/`, `fix/`, `chore/`, `docs/`), entra na `develop`
+com a validação passando e só vai para a `main` no corte da versão. Pull request de fora aponta para `develop`.
 
 ## CHANGELOG: uma linha por mudança, num fragmento
 
@@ -44,10 +57,11 @@ ativado uma vez por clone com `git config core.hooksPath .githooks`.
 
 ## Versão nova (quem mantém)
 
-1. Na `main` atualizada, a versão nova (SemVer) em `pyproject.toml` e em `src/nfse/__init__.py` (`__version__`).
+1. Numa branch de release a partir da `develop` atualizada, a versão nova (SemVer) em `pyproject.toml` e em `src/nfse/__init__.py` (`__version__`).
 2. `python scripts/fragmentos.py juntar <x.y.z>` cria `## [x.y.z] - AAAA-MM-DD` com os fragmentos, por tipo, e
    apaga os arquivos (`--data` muda a data). Sem fragmento, ele recusa: o que mudou precisa estar escrito antes.
-3. `pytest`, commit `x.y.z: <resumo>`, tag anotada `vx.y.z` e push da `main` e da tag.
+3. `sh scripts/validar.sh`, commit `x.y.z: <resumo>`, junta na `develop` e da `develop` na `main`; tag anotada
+   `vx.y.z` na `main` e push da `main`, da `develop` e da tag.
 4. Release no GitHub com o texto da seção da versão: `gh release create vx.y.z --title x.y.z --notes "<seção>"`.
    O `nfse atualizar` de quem usa procura a última release.
 
