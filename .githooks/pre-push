@@ -1,0 +1,33 @@
+#!/bin/sh
+# Ative uma vez por clone: git config core.hooksPath .githooks
+# Antes de empurrar: os fragmentos do CHANGELOG (linha direto em "## [Não lançado]" ou fragmento mal formado barram)
+# e a mesma validação do testador (sh scripts/validar.sh). Só documentação mudou (.md, docs/, changelog.d/, o
+# vault): confere os fragmentos e pula a bateria.
+set -eu
+raiz=$(git rev-parse --show-toplevel)
+cd "$raiz"
+principal=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+py=.venv/bin/python
+[ -x "$py" ] || py="$principal/.venv/bin/python"
+[ -x "$py" ] || py=python3
+"$py" scripts/fragmentos.py conferir
+
+zero=0000000000000000000000000000000000000000
+mudou=""
+while read -r _local sha _remoto base; do
+  [ "$sha" = "$zero" ] && continue
+  if [ "$base" = "$zero" ]; then
+    base=$(git merge-base "$sha" origin/develop 2>/dev/null || git merge-base "$sha" origin/main 2>/dev/null || true)
+  fi
+  if [ -n "$base" ]; then
+    mudou="$mudou$(git diff --name-only "$base" "$sha")
+"
+  else
+    mudou="${mudou}sem-base
+"
+  fi
+done
+[ -z "$(printf '%s' "$mudou" | tr -d '\n')" ] && exit 0
+codigo=$(printf '%s' "$mudou" | grep -vE '\.md$|^docs/|^changelog\.d/|^nfse-cli-vault/|^$' || true)
+[ -z "$codigo" ] && { echo "pre-push: só documentação, sem bateria"; exit 0; }
+exec sh scripts/validar.sh

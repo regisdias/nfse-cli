@@ -1,0 +1,5 @@
+{
+  "base": "develop",
+  "validar": "sh scripts/validar.sh",
+  "preparar": "sh scripts/validar.sh --preparar"
+}
