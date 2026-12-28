@@ -1,0 +1,6 @@
+#!/bin/sh
+# Ative uma vez por clone: git config core.hooksPath .githooks
+# Barra linha escrita direto em "## [Não lançado]" do CHANGELOG e fragmento mal formado em changelog.d/.
+raiz=$(git rev-parse --show-toplevel) || exit 1
+py="$raiz/.venv/bin/python"; [ -x "$py" ] || py=python3
+exec "$py" "$raiz/scripts/fragmentos.py" conferir

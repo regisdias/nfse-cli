@@ -2,6 +2,10 @@
 
 Formato de [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/); versões em [SemVer](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+<!-- Não escreva aqui: cada mudança vai num fragmento em changelog.d/ (python scripts/fragmentos.py novo). O corte da versão junta os fragmentos. -->
+
 ## [0.6.0] - 2026-12-15
 
 ### Adicionado

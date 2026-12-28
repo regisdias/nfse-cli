@@ -27,8 +27,32 @@ python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 Os testes rodam sem internet e sem certificado real. Os que falam com a Sefin de homologação são marcados e só
 rodam quando pedidos, com certificado configurado: `.venv/bin/pytest -m homologacao`.
 
+## CHANGELOG: uma linha por mudança, num fragmento
+
+Ninguém escreve direto no `CHANGELOG.md`. Cada branch cria o seu arquivo em `changelog.d/`, no mesmo commit da
+mudança, e o corte da versão junta todos (duas branches escrevendo em `## [Não lançado]` davam conflito a cada
+merge):
+
+```bash
+python scripts/fragmentos.py novo --tipo Corrigido   # changelog.d/<branch sem o prefixo>.md; escreva a linha nele
+python scripts/fragmentos.py conferir                # o que o pre-push e o teste conferem
+```
+
+Formato e tipos em [changelog.d/README.md](changelog.d/README.md). O `tests/test_fragmentos.py` (no `pytest` e
+no CI) barra linha escrita direto em `## [Não lançado]` e fragmento mal formado; o mesmo vale no `pre-push`,
+ativado uma vez por clone com `git config core.hooksPath .githooks`.
+
+## Versão nova (quem mantém)
+
+1. Na `main` atualizada, a versão nova (SemVer) em `pyproject.toml` e em `src/nfse/__init__.py` (`__version__`).
+2. `python scripts/fragmentos.py juntar <x.y.z>` cria `## [x.y.z] - AAAA-MM-DD` com os fragmentos, por tipo, e
+   apaga os arquivos (`--data` muda a data). Sem fragmento, ele recusa: o que mudou precisa estar escrito antes.
+3. `pytest`, commit `x.y.z: <resumo>`, tag anotada `vx.y.z` e push da `main` e da tag.
+4. Release no GitHub com o texto da seção da versão: `gh release create vx.y.z --title x.y.z --notes "<seção>"`.
+   O `nfse atualizar` de quem usa procura a última release.
+
 ## Pull requests
 
-- Um assunto por PR, com teste que falha sem a mudança.
+- Um assunto por PR, com teste que falha sem a mudança e o fragmento do CHANGELOG em `changelog.d/`.
 - Texto, mensagens e nomes em português, como o resto do código.
 - Descreva como testou. Se emitiu em homologação, diga; nunca cole o XML.
