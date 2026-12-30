@@ -32,3 +32,15 @@ direto no `CHANGELOG.md`.
 
 `nfse-cli-vault/`: decisões, cards (`pendentes/`) e falhas corrigidas (`bugs-fixes/`). Público como o resto: nada
 de cliente, valor de nota ou dado pessoal.
+
+## Documentation and vault
+
+Rule from the tech lead for everyone on this project ([decision](nfse-cli-vault/decisoes/Documenta%C3%A7%C3%A3o%20viva%20e%20idioma%20do%20vault.md), 30/12/2026):
+
+- **Outdated documentation is worse than none.** When a subject changes (screen, rule, feature, flow), rewrite or
+  delete the old note in the same delivery; never keep it next to the new one. Every behaviour change updates the
+  knowledge notes of the subject: search the vault for it and fix any note that contradicts the change. Archived
+  cards are history only, never a source of the current state.
+- **Knowledge vs. tasks.** Knowledge notes (business rules, glossary, technical, guides, decisions, orientations)
+  are written in English; tasks and cards stay in the team's language. New knowledge notes are born in English;
+  existing ones move to English when edited. No mass translation and no file renames (keeps `[[...]]` links).
